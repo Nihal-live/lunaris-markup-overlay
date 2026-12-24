@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="config_preferredScreenshotEditor" translatable="false">org.lunaris.markup/org.lunaris.markup.MarkupActivity</string>
+    <string name="config_screenshotEditor" translatable="false">org.lunaris.markup/org.lunaris.markup.MarkupActivity</string>
+</resources>

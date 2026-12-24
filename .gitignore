@@ -1,0 +1,3 @@
+*.idsig
+*.pyc
+.DS_Store

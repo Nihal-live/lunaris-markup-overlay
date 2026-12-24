@@ -1,0 +1,12 @@
+//
+// Copyright (C) 2026 Lunaris Markup Overlay contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+android_app_import {
+    name: "LunarisMarkupOverlay",
+    apk: "prebuilt/LunarisMarkupOverlay.apk",
+    certificate: "presigned",
+    system_ext_specific: true,
+}
