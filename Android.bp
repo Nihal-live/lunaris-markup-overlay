@@ -10,3 +10,12 @@ android_app_import {
     certificate: "presigned",
     system_ext_specific: true,
 }
+
+// Prebuilt Lunaris Markup app (org.lunaris.markup), extracted from Lunaris AOSP.
+// Source: https://github.com/Lunaris-AOSP/packages_apps_LunarisMarkup (Apache-2.0)
+android_app_import {
+    name: "LunarisMarkup",
+    apk: "prebuilt/LunarisMarkup.apk",
+    certificate: "presigned",
+    system_ext_specific: true,
+}

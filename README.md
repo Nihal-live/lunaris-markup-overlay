@@ -5,6 +5,9 @@ A tiny prebuilt Runtime Resource Overlay (RRO) that makes Android's SystemUI ope
 taking the place of Google Markup (`com.google.android.markup`) or whatever editor
 the ROM ships with.
 
+The repo also ships the **prebuilt Lunaris Markup app** (`prebuilt/LunarisMarkup.apk`)
+so implementers do not have to build it separately.
+
 It overrides two SystemUI string resources:
 
 | Resource | Value |
@@ -19,10 +22,12 @@ Partition priority order: `system < vendor < odm < oem < product < system_ext`.
 
 ## Requirements
 
-- Android 11+ (API 30+)
-- Lunaris Markup installed and enabled: `org.lunaris.markup` — build it from
+- Android 11+ (API 30+) for the overlay
+- **Bundled Lunaris Markup APK requires Android 16 (API 36)**: `prebuilt/LunarisMarkup.apk`
+  was extracted from a Lunaris AOSP Android 16 build (`versionCode 36`, `minSdk 36`,
+  package `org.lunaris.markup`). On older ROMs build Lunaris Markup from source instead:
   [Lunaris-AOSP/packages_apps_LunarisMarkup](https://github.com/Lunaris-AOSP/packages_apps_LunarisMarkup)
-  or add that repo to your ROM tree (`PRODUCT_PACKAGES += LunarisMarkup`)
+  (Apache-2.0).
 - No dependency on Google Markup; Google Markup can be removed/disabled (see below)
 
 ## Repository layout
@@ -30,13 +35,14 @@ Partition priority order: `system < vendor < odm < oem < product < system_ext`.
 ```
 AndroidManifest.xml              RRO manifest (package com.lunarismarkup.overlay, target com.android.systemui)
 res/values/config.xml            the two overridden resources
-prebuilt/LunarisMarkupOverlay.apk signed, ready-to-include overlay APK
-signing/overlay.jks              public test signing key (store/key password: android)
+prebuilt/LunarisMarkupOverlay.apk signed RRO overlay APK
+prebuilt/LunarisMarkup.apk       prebuilt Lunaris Markup app (org.lunaris.markup, Android 16)
+signing/overlay.jks              public test signing key for the overlay (store/key password: android)
 scripts/build.sh                 rebuilds the prebuilt overlay APK
 scripts/build-module.sh          rebuilds the KernelSU/Magisk module zip
-Android.bp                       Soong module for ROM integration
-module/                          KernelSU/Magisk module source (overlay + service.sh)
-dist/LunarisMarkupOverlay-KernelSU-Magisk.zip  flashable root module
+Android.bp                       Soong modules: LunarisMarkupOverlay + LunarisMarkup
+module/                          KernelSU/Magisk module source
+dist/LunarisMarkupOverlay-KernelSU-Magisk.zip  flashable root module (overlay + Lunaris Markup apk)
 ```
 
 ## Why an overlay and not a direct SystemUI edit?
@@ -60,8 +66,7 @@ dist/LunarisMarkupOverlay-KernelSU-Magisk.zip  flashable root module
    git clone https://github.com/Nihal-live/lunaris-markup-overlay packages/overlays/LunarisMarkupOverlay
    ```
 
-2. Add the overlay (and Lunaris Markup itself if you do not already have it) to your
-   product makefile:
+2. Add both modules to your product makefile:
 
    ```make
    PRODUCT_PACKAGES += \
@@ -69,9 +74,12 @@ dist/LunarisMarkupOverlay-KernelSU-Magisk.zip  flashable root module
        LunarisMarkup
    ```
 
-   `Android.bp` uses `android_app_import` with `certificate: "presigned"` and
-   `system_ext_specific: true`. If your ROM has no `system_ext` partition, change it
-   to `product_specific: true`.
+   `Android.bp` contains two `android_app_import` modules, both with
+   `certificate: "presigned"` and `system_ext_specific: true`:
+   `LunarisMarkupOverlay` (the RRO) and `LunarisMarkup` (the app).
+   If your ROM has no `system_ext` partition, change both to `product_specific: true`.
+   If you already build Lunaris Markup from source (or need an older-Android build),
+   use that instead and remove the `LunarisMarkup` import from `Android.bp`.
 
 3. If your ROM ships its own overlay that points SystemUI at Google Markup (for
    example a Pixel-style `ScreenshotEditorOverlay`), remove that overlay or make sure
@@ -80,11 +88,12 @@ dist/LunarisMarkupOverlay-KernelSU-Magisk.zip  flashable root module
 
 4. Rebuild the ROM.
 
-Without Soong, copy the APK directly:
+Without Soong, copy both APKs directly:
 
 ```make
 PRODUCT_COPY_FILES += \
-    packages/overlays/LunarisMarkupOverlay/prebuilt/LunarisMarkupOverlay.apk:$(TARGET_COPY_OUT_SYSTEM_EXT)/overlay/LunarisMarkupOverlay.apk
+    packages/overlays/LunarisMarkupOverlay/prebuilt/LunarisMarkupOverlay.apk:$(TARGET_COPY_OUT_SYSTEM_EXT)/overlay/LunarisMarkupOverlay.apk \
+    packages/overlays/LunarisMarkupOverlay/prebuilt/LunarisMarkup.apk:$(TARGET_COPY_OUT_SYSTEM_EXT)/app/LunarisMarkup/LunarisMarkup.apk
 ```
 
 ## Removing / deleting Google Markup
@@ -108,7 +117,7 @@ subtract a package from GApps — remove it where GApps adds it:
   config to skip Markup, or exclude the Markup package.
 - If GApps are flashed as a prebuilt zip: remove the Markup APK from the zip or use a
   GApps build that excludes it.
-- Add `LunarisMarkup` to `PRODUCT_PACKAGES` so screenshots can open it.
+- `LunarisMarkup` is already provided by this repo's `Android.bp`.
 
 The overlay plus excluding Google Markup from GApps is the cleanest result.
 
@@ -118,21 +127,31 @@ The overlay plus excluding Google Markup from GApps is the cleanest result.
 contains:
 
 - `system/system_ext/overlay/LunarisMarkupOverlay.apk` — the overlay
-- `service.sh` — runs after boot and disables Google Markup for every user:
+- `LunarisMarkup.apk` — the prebuilt Lunaris Markup app
+- `service.sh` — runs after boot, disables Google Markup for every user, and installs
+  the bundled Lunaris Markup app if the ROM does not already ship it:
 
   ```sh
+  MODDIR=${0%/*}
   until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
   sleep 5
   USERS="$(pm list users 2>/dev/null | sed -n 's/.*UserInfo{\([0-9][0-9]*\):.*/\1/p')"
   for user in $USERS; do
       pm disable-user --user "$user" com.google.android.markup >/dev/null 2>&1
+  done
+  if ! pm list packages org.lunaris.markup 2>/dev/null | grep -q .; then
+      pm install -r "$MODDIR/LunarisMarkup.apk" >/dev/null 2>&1
+  fi
+  for user in $USERS; do
       pm enable --user "$user" org.lunaris.markup >/dev/null 2>&1
   done
   ```
 
 Install: open KernelSU/Magisk → Modules → Install from storage → pick the zip →
-reboot. Requirements: the device is rooted with KernelSU/Magisk, and Lunaris Markup
-is already installed (the module does not include the Lunaris Markup app itself).
+reboot. Requirements: the device is rooted with KernelSU/Magisk, and it runs
+Android 16 if you rely on the bundled Lunaris Markup APK (on older Android build
+Lunaris Markup from source and install it first; the module skips the bundled app
+if `org.lunaris.markup` is already installed).
 
 Notes:
 - On a stock read-only system, the module can only **disable** Google Markup, not
@@ -161,6 +180,9 @@ ANDROID_JAR=/system/framework/framework-res.apk ./scripts/build.sh
 
 ## Notes
 
-- This repo contains only the overlay and root-module glue; it does not bundle
-  Google Markup or the Lunaris Markup app.
+- `prebuilt/LunarisMarkup.apk` comes from
+  [Lunaris-AOSP/packages_apps_LunarisMarkup](https://github.com/Lunaris-AOSP/packages_apps_LunarisMarkup)
+  (Apache-2.0, Copyright Lunaris AOSP); it is included unmodified and signed with
+  Lunaris's key.
+- This repo does not bundle Google Markup.
 - License: Apache-2.0

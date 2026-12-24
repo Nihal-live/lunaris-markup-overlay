@@ -4,13 +4,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if [ ! -f "prebuilt/LunarisMarkupOverlay.apk" ]; then
-    echo "error: prebuilt/LunarisMarkupOverlay.apk missing; run scripts/build.sh first" >&2
-    exit 1
-fi
+for f in prebuilt/LunarisMarkupOverlay.apk prebuilt/LunarisMarkup.apk; do
+    if [ ! -f "$f" ]; then
+        echo "error: $f missing; run scripts/build.sh and make sure prebuilt/LunarisMarkup.apk exists" >&2
+        exit 1
+    fi
+done
 
 mkdir -p dist module/system/system_ext/overlay
 cp prebuilt/LunarisMarkupOverlay.apk module/system/system_ext/overlay/LunarisMarkupOverlay.apk
+cp prebuilt/LunarisMarkup.apk module/LunarisMarkup.apk
+chmod 0644 module/LunarisMarkup.apk
+chmod 0755 module/service.sh
 
 OUT="dist/LunarisMarkupOverlay-KernelSU-Magisk.zip"
 rm -f "$OUT"
