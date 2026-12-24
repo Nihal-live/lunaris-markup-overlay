@@ -31,11 +31,7 @@ lunaris-markup-overlay/
 
 ## Requirements
 
-- Android 11 or newer for the overlay
-- Android 16 for the bundled `prebuilt/LunarisMarkup.apk` (it has `minSdk 36`)
-- On Android 11–15, build Lunaris Markup from source
-  ([Lunaris-AOSP/packages_apps_LunarisMarkup](https://github.com/Lunaris-AOSP/packages_apps_LunarisMarkup))
-  and use that APK instead of the bundled one
+- Android 16 for the bundled `prebuilt/LunarisMarkup.apk` (it has `minSdk 36`).
 - Google Markup is not required. It is also not deleted by this repo: if GApps
   installs it, the app stays installed, and the overlay just makes SystemUI use
   Lunaris Markup for screenshots. To remove Google Markup from a build, remove
@@ -58,14 +54,7 @@ lunaris-markup-overlay/
        LunarisMarkup
    ```
 
-   If you already build Lunaris Markup from source (or you're on Android 11–15),
-   remove the `LunarisMarkup` module from `Android.bp` and keep using your own
-   package.
-
-   If your ROM has no `system_ext` partition, change `system_ext_specific: true` to
-   `product_specific: true` in `Android.bp` for both modules.
-
-3. Rebuild the ROM.
+2. Rebuild the ROM.
 
 Without Soong, copy the APKs in your product makefile:
 
